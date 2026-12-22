@@ -31,7 +31,7 @@ ALLOWED = re.compile(
     r"192\.168\.0\.0|100\.64\.0\.0"  # the ranges themselves, for docs
     r"|123456789012"  # the placeholder account ID used in cloud documentation
     r"|[^@]+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|users\.noreply\.github\.com)"
-    r"|noreply@anthropic\.com|git@github\.com"
+    r"|noreply@anthropic\.com|(?:git|noreply|support)@github\.com"
 )
 SKIP_FILES = re.compile(r"(?:^|/)(?:package-lock\.json|uv\.lock)$")  # hashes and maintainers' addresses
 

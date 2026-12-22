@@ -574,6 +574,7 @@ and made-up IDs. Each fixture file has a top-level `"_comment": "synthetic, not 
   events link, secrets are redacted, and a signal cuts a retry pause short; `--healthcheck` with only `STATE_FILE`
   set; SIGTERM ends a subprocess with 0. That subprocess is a small helper script in `tests/` that calls `main` with a
   fake `Post`, so it contacts nobody.
+- **scrub check:** in a temporary repository, GitHub's own commit addresses pass and another address is found.
 
 A test must fail when its fix is reverted. Check that by hand for the cooldown, split and sanitising tests.
 
