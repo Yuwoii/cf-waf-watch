@@ -1,0 +1,7 @@
+{
+  "_comment": "synthetic, not recorded from a real zone",
+  "data": null,
+  "errors": [
+    {"message": "zone '0123' does not have access to the path\n'zones,example'", "path": ["viewer", "zones", "0"]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "_comment": "synthetic, not recorded from a real zone",
+  "data": {
+    "viewer": {
+      "zones": [
+        {
+          "httpRequestsAdaptiveGroups": [
+            {"count": 420, "dimensions": {"clientIP": "192.0.2.10", "clientCountryName": "XX"}},
+            {"count": 7, "dimensions": {"clientIP": "2001:db8::10", "clientCountryName": "XX"}}
+          ]
+        }
+      ]
+    }
+  },
+  "errors": null
+}

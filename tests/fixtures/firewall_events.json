@@ -1,0 +1,40 @@
+{
+  "_comment": "synthetic, not recorded from a real zone",
+  "data": {
+    "viewer": {
+      "zones": [
+        {
+          "firewallEventsAdaptive": [
+            {
+              "datetime": "2026-01-01T10:00:12Z",
+              "clientIP": "192.0.2.10",
+              "clientRequestHTTPHost": "www.example.com",
+              "clientRequestPath": "/wp-login.php",
+              "action": "block",
+              "source": "firewallManaged",
+              "description": "Example exploit rule",
+              "clientCountryName": "XX",
+              "clientASNDescription": "EXAMPLE-NET",
+              "clientAsn": "64500",
+              "userAgent": "example-agent/1.0"
+            },
+            {
+              "datetime": "2026-01-01T10:03:59Z",
+              "clientIP": "2001:db8::10",
+              "clientRequestHTTPHost": "example.com",
+              "clientRequestPath": "/",
+              "action": "managed_challenge",
+              "source": "firewallCustom",
+              "description": null,
+              "clientCountryName": "XX",
+              "clientASNDescription": "EXAMPLE-NET",
+              "clientAsn": "64500",
+              "userAgent": "example-agent/2.0"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "errors": null
+}
