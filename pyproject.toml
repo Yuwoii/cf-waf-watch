@@ -1,0 +1,31 @@
+[project]
+name = "cf-waf-watch"
+description = "Posts WAF hits and traffic spikes on a Cloudflare Free zone to Discord or Slack"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+dynamic = ["version"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cf_waf_watch"]
+
+[tool.setuptools.dynamic]
+version = { attr = "cf_waf_watch.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["scripts/scrub_check.py"]  # shared with other repositories, kept unchanged
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

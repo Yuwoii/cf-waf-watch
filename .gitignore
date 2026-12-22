@@ -1,0 +1,19 @@
+# Secrets: never commit a real env file or a backup of one.
+.env
+.env.*
+*.env
+!.env.example
+
+# Runtime data (bind-mount alternative in docker-compose.yml)
+state/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.DS_Store
