@@ -20,6 +20,7 @@ WINDOW = 300
 MAX_CATCHUP = 3600
 MAX_HEARTBEAT_AGE = 900
 FAILURE_LIMIT = 3
+MAX_COOLDOWNS = 20_000  # the watcher and the health check, which both hold them, share 256 MiB
 CHECKS = ("waf", "traffic")
 MAX_TIME = 253_402_300_799  # the last second datetime can represent
 
@@ -150,6 +151,7 @@ class Watcher:
             log.info("no state file yet, starting fresh")
         except StateError as error:
             log.warning("%s, starting fresh", error)
+        self._prune_cooldowns()
         try:
             self._write()
         except OSError as error:
@@ -294,12 +296,20 @@ class Watcher:
             log.info("%r is still in cooldown, no alert", key)
         return cooling
 
+    def _prune_cooldowns(self) -> None:
+        cooldowns = [(k, v) for k, v in self._state.cooldowns.items() if self._is_cooling(k)]
+        if len(cooldowns) > MAX_COOLDOWNS:
+            # Forgetting one can only repeat an alert, never suppress one.
+            log.warning("too many cooldowns, dropping the %d oldest", len(cooldowns) - MAX_COOLDOWNS)
+            cooldowns = sorted(cooldowns, key=lambda item: item[1])[-MAX_COOLDOWNS:]
+        self._state.cooldowns = dict(cooldowns)
+
     def _write(self) -> None:
         self._state.heartbeat = self._now()
-        self._state.cooldowns = {k: v for k, v in self._state.cooldowns.items() if self._is_cooling(k)}
         save_state(self._cfg.state_file, self._state)
 
     def _save(self) -> None:
+        self._prune_cooldowns()  # also in a replay, which has no file
         if not self._use_file:
             return
         try:

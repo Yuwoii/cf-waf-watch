@@ -57,6 +57,11 @@ def test_redirects_are_returned_not_followed(server, status):
     assert [path for path, _, _ in server.seen] == ["/from"]
 
 
+def test_a_malformed_redirect_is_an_ordinary_response(server):
+    server.replies["/from"] = (302, {"Location": "https://[broken", "Content-Length": "0"}, b"")
+    assert post_json(server.url + "/from", {}, {}, 5).status == 302
+
+
 @pytest.mark.parametrize("status", [400, 404, 429, 500, 503])
 def test_error_statuses_are_responses(server, status):
     server.replies["/e"] = (status, {"Retry-After": "3", "Content-Length": "4"}, b"body")

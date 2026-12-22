@@ -31,10 +31,15 @@ Post = Callable[[str, Mapping[str, str], object, float], Response]  # url, heade
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """The default handler would copy the Authorization header to the new host."""
+    """The default handler would copy the Authorization header to the new host.
 
-    def redirect_request(self, *args, **kwargs):
+    Overriding redirect_request is not enough: a malformed Location raises ValueError before it is called.
+    """
+
+    def http_error_302(self, *args):
         return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 _opener = urllib.request.build_opener(_NoRedirect)

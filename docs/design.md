@@ -86,6 +86,7 @@ problem and raises once. A message names the variable and the rule, never the va
 | `WAF_MIN_EVENTS`, `*_THRESHOLD` | integer ≥ 1 |
 | `COOLDOWN_SECONDS` | integer ≥ 0 (0 = no cooldown) |
 | `INGEST_LAG_SECONDS` | integer 0 to 900 |
+| `STATE_FILE` | a path that ends in a file name |
 | `EXCLUDE_IPS` | each item parsed with `ip_network(item, strict=False)`; an invalid item is an error |
 
 `events_url` is `None` unless both account ID and zone name are set. If only one is set, log a warning.
@@ -122,7 +123,8 @@ def post_json(url: str, headers: Mapping[str, str], payload: object, timeout: fl
 ```
 
 `post_json` uses `urllib` with an opener that does not follow redirects, because the default one copies the
-`Authorization` header to the new host. Every HTTP status, 3xx to 5xx included, returns a `Response`. It sets
+`Authorization` header to the new host. The opener does not even read `Location`, because `urllib` raises a plain
+`ValueError` when that is malformed. Every HTTP status, 3xx to 5xx included, returns a `Response`. It sets
 `Content-Type: application/json` and `User-Agent: cf-waf-watch/<version>`. The client and the notifiers take a `Post`
 argument, which is how tests avoid the network.
 
@@ -425,6 +427,10 @@ Times are Unix seconds; a cursor is a multiple of 300 and marks the end of the l
   memory; the old heartbeat then turns the container unhealthy.
 - Drop expired cooldowns on save. A key is cooling while `0 <= now - recorded < cooldown_seconds`; a time in the
   future counts as expired.
+- Keep at most `MAX_COOLDOWNS = 20_000` and drop the oldest beyond that, with a warning in the log. One managed rule hit
+  is enough for two keys, so a client that rotates IPv6 addresses could otherwise fill the memory that the watcher
+  shares with the health check, which loads the same file. Dropping a key can repeat an alert, at the usual limit of
+  eleven messages per kind and window, but never suppress one. The limit also applies to a replay, which has no file.
 
 Healthy means that the file is readable, the heartbeat is at most 900 s old and no check has `failures >= 3`.
 Otherwise print one line with the reason and exit 1.
@@ -546,7 +552,8 @@ and made-up IDs. Each fixture file has a top-level `"_comment": "synthetic, not 
   slashes in the log alone.
 - **transport** (loopback `http.server`): a redirect is returned and the target gets no request; 4xx and 5xx return a
   `Response`; a refused connection and a body cut short give a `TransportError` without the URL; a body over the limit
-  gives `ResponseTooLarge` (patch `MAX_BODY` to a small value).
+  gives `ResponseTooLarge` (patch `MAX_BODY` to a small value); a redirect with a malformed
+  `Location` is still a `Response`.
 - **cloudflare:** each query contains the expected node, filter and order; every row of the error list, including the
   empty zone list; splitting at the limit yields no lost or doubled rows; still full after two splits → `truncated`,
   seven requests; too-large responses → split, then `limit: 100`; long text values are cut.
@@ -560,10 +567,13 @@ and made-up IDs. Each fixture file has a top-level `"_comment": "synthetic, not 
 - **watcher** (fake clock, client and notifier): first pass; aligned windows; catch-up of 12 windows; gap over an
   hour; clock moved back; failed delivery on the second of three alerts, then retry sends only two; one check failing
   while the other moves on; failure notice once, retried if undelivered, then recovery; corrupt state; restart keeps
-  cursor and cooldowns; `stop` set between two alerts leaves the window open; a lag above 300 s; unwritable state sends
-  nothing; `--test` runs all four queries and fails if any does; replay leaves the state file alone; health in each case.
-- **command line:** exit codes; `--healthcheck` with only `STATE_FILE` set; SIGTERM ends a subprocess with 0. That
-  subprocess is a small helper script in `tests/` that calls `main` with a fake `Post`, so it contacts nobody.
+  cursor and cooldowns; the oldest cooldowns dropped above the limit; `stop` set between two alerts leaves the window
+  open; a lag above 300 s; unwritable state sends nothing; `--test` runs all four queries and fails if any does;
+  replay leaves the state file alone; health in each case.
+- **command line:** exit codes; `main` with a fake `Post`: Discord and Slack each get their own payload with the
+  events link, secrets are redacted, and a signal cuts a retry pause short; `--healthcheck` with only `STATE_FILE`
+  set; SIGTERM ends a subprocess with 0. That subprocess is a small helper script in `tests/` that calls `main` with a
+  fake `Post`, so it contacts nobody.
 
 A test must fail when its fix is reverted. Check that by hand for the cooldown, split and sanitising tests.
 
@@ -573,8 +583,8 @@ A test must fail when its fix is reverted. Check that by hand for the cooldown, 
 
 - **test:** Python 3.12, `pip install -r requirements-dev.txt`, `ruff check .`, `ruff format --check .`, `pytest`.
 - **scrub:** checkout with `fetch-depth: 0`, then `python scripts/scrub_check.py --history` with
-  `SCRUB_PRIVATE_PATTERNS` from the secret of that name. Add `--require-private` only on a push to `main` whose actor
-  is not `dependabot[bot]`.
+  `SCRUB_PRIVATE_PATTERNS` from the secret of that name. Add `--require-private` only on a push to `main` of this
+  repository (a fork has no secret) whose actor is not `dependabot[bot]`.
 - **compose:** copy `.env.example` to `.env`, then `docker compose config --quiet`.
 - **docker:** build the image without pushing and load it. Then run `scripts/check_image.sh`: with `--read-only --cap-drop ALL --network none`: no
   configuration → exit 2 and a message naming the missing variables; `--healthcheck` on an empty volume → exit 1;

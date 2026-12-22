@@ -85,6 +85,11 @@ def test_ranges(name, bad, good):
     load_config({**ENV, name: good})
 
 
+@pytest.mark.parametrize("path", [".", "/"])
+def test_the_state_file_needs_a_name(path):
+    assert problems({**ENV, "STATE_FILE": path}) == ["STATE_FILE must be the path of a file"]
+
+
 def test_events_url_needs_account_and_zone_name(caplog):
     account = "ABCDEF0123456789ABCDEF0123456789"
     cfg = load_config({**ENV, "CF_ACCOUNT_ID": account, "CF_ZONE_NAME": "Example.com"})

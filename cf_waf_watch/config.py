@@ -121,6 +121,10 @@ def load_config(env: Mapping[str, str]) -> Config:
     if bool(get("DISCORD_WEBHOOK_URL")) == bool(get("SLACK_WEBHOOK_URL")):
         problems.append("set exactly one of DISCORD_WEBHOOK_URL and SLACK_WEBHOOK_URL")
 
+    path = state_file(env)
+    if not path.name:
+        problems.append("STATE_FILE must be the path of a file")
+
     exclude = []
     for item in filter(None, (part.strip() for part in get("EXCLUDE_IPS").split(","))):
         try:
@@ -148,7 +152,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         account_id=account_id.lower() if account_id else None,
         zone_name=zone_name.lower() if zone_name else None,
         exclude=tuple(exclude),
-        state_file=state_file(env),
+        state_file=path,
         **numbers,
     )
 

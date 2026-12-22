@@ -7,6 +7,7 @@ from datetime import timedelta
 
 import pytest
 
+from cf_waf_watch import watcher
 from cf_waf_watch.cloudflare import CloudflareError, Rows, Window
 from cf_waf_watch.notify import DeliveryError, Untrusted
 from cf_waf_watch.watcher import Check, StateError, Watcher, healthcheck, load_state
@@ -239,6 +240,20 @@ def test_a_cooldown_recorded_in_the_future_is_ignored(world):
     assert len(w.notifier.sent) == 2
 
 
+def test_the_oldest_cooldowns_are_dropped_when_there_are_too_many(world, monkeypatch, caplog):
+    monkeypatch.setattr(watcher, "MAX_COOLDOWNS", 4)
+    w = world()
+    for n in range(3):
+        w.cf.answers["firewall_events", n * 300] = managed(f"192.0.2.{n}")
+        w.run_pass()
+        w.clock.time += 300
+    expected = {f"{kind}:192.0.2.{n}" for kind in ("managed", "waf") for n in (1, 2)}
+    assert set(w.saved["cooldowns"]) == expected
+    assert "too many cooldowns, dropping the 2 oldest" in caplog.text
+    w.watcher.replay(START, START + timedelta(seconds=900))  # without a state file, but with the same limit
+    assert set(w.watcher._state.cooldowns) == expected
+
+
 def test_traffic_alerts_fetch_details_only_for_the_first_ten(world, caplog):
     w = world()
     w.cf.answers["requests_by_ip"] = Rows([group(1000 - n, clientIP=f"192.0.2.{n}") for n in range(1, 14)], False)
@@ -273,9 +288,10 @@ def test_cut_overviews_are_reported_only_if_it_matters(world, caplog, smallest, 
 
 def test_truncated_waf_rows_are_reported(world, caplog):
     w = world()
-    w.cf.answers["firewall_events"] = Rows([event()], True)
+    w.cf.answers["firewall_events"] = Rows([event()] * 5, True)
     w.run_pass()
     assert "result limit reached" in caplog.text
+    assert "192.0.2.10: at least 5 WAF events" in caplog.text
 
 
 # --- failures ---
