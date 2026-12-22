@@ -1,4 +1,4 @@
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 RUN mkdir /state && chown 1000:1000 /state
 WORKDIR /app
 COPY LICENSE ./
