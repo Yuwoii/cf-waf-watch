@@ -6,7 +6,7 @@
 Get a Discord or Slack message when someone trips the WAF, or floods your site, on a Cloudflare **Free** zone.
 
 A small Python program reads Cloudflare's GraphQL analytics every five minutes and posts to one webhook. It uses only
-the Python 3.12 standard library, keeps its state in one JSON file and opens no ports.
+the Python standard library (3.12 or newer), keeps its state in one JSON file and opens no ports.
 
 ## What it does
 

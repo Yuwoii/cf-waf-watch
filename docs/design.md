@@ -537,7 +537,7 @@ zone name if set. Return `True` only if all queries and the message worked.
 
 ## Container
 
-`python:3.12-alpine`, one stage, no `pip install`: copy `cf_waf_watch/` and `LICENSE` to `/app`. Set
+`python:3.15-alpine`, one stage, no `pip install`: copy `cf_waf_watch/` and `LICENSE` to `/app`. Set
 `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1` and `STATE_FILE=/state/state.json`. Create `/state` owned by
 1000:1000, `VOLUME /state`, `USER 1000:1000`, `WORKDIR /app`,
 `ENTRYPOINT ["python", "-m", "cf_waf_watch"]`, and OCI labels like the image labels in the release workflow.
@@ -589,7 +589,7 @@ A test must fail when its fix is reverted. Check that by hand for the cooldown, 
 
 `ci.yml` runs on pushes to `main`, on pull requests and through `workflow_call`, with `permissions: contents: read`:
 
-- **test:** Python 3.12, `pip install -r requirements-dev.txt`, `ruff check .`, `ruff format --check .`, `pytest`.
+- **test:** Python 3.12 (oldest supported) and 3.15 (the image), `pip install -r requirements-dev.txt`, `ruff check .`, `ruff format --check .`, `pytest`.
 - **scrub:** checkout with `fetch-depth: 0`, then `python scripts/scrub_check.py --history` with
   `SCRUB_PRIVATE_PATTERNS` from the secret of that name. Add `--require-private` only on a push to `main` of this
   repository (a fork has no secret) whose actor is not `dependabot[bot]`.
