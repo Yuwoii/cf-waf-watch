@@ -1,12 +1,18 @@
+import json
+import logging
 import signal
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from .conftest import ENV, TOKEN
+from cf_waf_watch.__main__ import main
+from cf_waf_watch.transport import Response
+
+from .conftest import ENV, TOKEN, WEBHOOK, event, graphql, group
 
 ROOT = Path(__file__).parent.parent
 PAST = ["2026-01-01T10:00:00Z", "2026-01-01T11:00:00Z"]
@@ -66,6 +72,64 @@ def test_replay_and_test(tmp_path):
     assert run("--test", env={**env, "FAKE_WEBHOOK_STATUS": "404"})[0] == 1
 
 
+@pytest.fixture
+def restore_process():
+    """main() changes signal handlers and logging, which matters when it runs inside the test process."""
+    handlers = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+    yield
+    for sig, handler in handlers.items():
+        signal.signal(sig, handler)
+    logging.getLogger("cf_waf_watch").handlers.clear()
+
+
+SLACK = "https://hooks.example.com/services/T0/B0/example"
+
+
+@pytest.mark.parametrize(("variable", "url"), [("DISCORD_WEBHOOK_URL", WEBHOOK), ("SLACK_WEBHOOK_URL", SLACK)])
+def test_an_alert_reaches_the_configured_webhook_with_a_link(restore_process, variable, url):
+    account = "abcdef0123456789abcdef0123456789"
+    env = {k: v for k, v in ENV.items() if k != "DISCORD_WEBHOOK_URL"}
+    env |= {variable: url, "CF_ACCOUNT_ID": account, "CF_ZONE_NAME": "example.com"}
+    sent = []
+
+    def post(to, headers, payload, timeout):
+        if to.startswith("https://api.cloudflare.com/"):
+            if "firewallEventsAdaptive" in payload["query"]:
+                return Response(200, {}, graphql("firewallEventsAdaptive", [event(source="firewallManaged")]))
+            return Response(200, {}, graphql("httpRequestsAdaptiveGroups", [group(1)]))
+        sent.append((to, payload))
+        return Response(200, {}, b"")
+
+    assert main(["--replay", PAST[0], "2026-01-01T10:05:00Z"], env, post) == 0
+    [(to, payload)] = sent
+    assert to.partition("?")[0] == url
+    assert ("embeds" if variable.startswith("DISCORD") else "blocks") in payload
+    assert f"https://dash.cloudflare.com/{account}/example.com/security/events" in json.dumps(payload)
+
+
+def test_secrets_are_removed_from_the_log(restore_process, capsys):
+    def post(to, headers, payload, timeout):
+        body = {"errors": [{"message": f"bad token {TOKEN} for {WEBHOOK}"}]}
+        return Response(200, {}, json.dumps(body).encode())
+
+    assert main(["--test"], ENV, post) == 1
+    output = capsys.readouterr().out
+    assert "bad token [redacted] for [redacted]" in output
+    assert TOKEN not in output and "example-webhook-secret" not in output
+
+
+def test_a_signal_cuts_a_retry_pause_short(restore_process):
+    def post(to, headers, payload, timeout):
+        if to.startswith("https://api.cloudflare.com/"):
+            return Response(200, {}, b"{}")
+        signal.raise_signal(signal.SIGTERM)
+        return Response(429, {"retry-after": "5"}, b"")
+
+    started = time.monotonic()
+    assert main(["--test"], ENV, post) == 1
+    assert time.monotonic() - started < 4  # two full pauses take ten seconds
+
+
 def test_unwritable_state(tmp_path):
     code, output = run(env={**ENV, "STATE_FILE": str(tmp_path / "missing" / "state.json")})
     assert code == 2
@@ -84,9 +148,7 @@ def test_a_signal_ends_the_watcher_cleanly(tmp_path, sig):
         text=True,
     )
     try:
-        lines = []
         for line in process.stdout:
-            lines.append(line)
             if " traffic " in line:  # the first pass is complete
                 break
         process.send_signal(sig)
@@ -95,6 +157,5 @@ def test_a_signal_ends_the_watcher_cleanly(tmp_path, sig):
         process.kill()
     assert process.returncode == 0
     assert "stopped" in rest
-    assert TOKEN not in "".join(lines) + rest
     healthy = run("--healthcheck", env={"STATE_FILE": env["STATE_FILE"]}, module="cf_waf_watch")
     assert healthy == (0, "healthy\n")
