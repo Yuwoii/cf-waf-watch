@@ -32,8 +32,9 @@ It looks at your traffic in five-minute windows and alerts when, within one wind
 
 - It does not block anything or change any Cloudflare setting. It needs only read access.
 - It is not real time. Expect an alert roughly 2 to 7 minutes after the traffic, plus the time to query and send.
-- It watches one zone and posts to one webhook. For a second zone, use a second checkout with its own
-  `.env` and start it under another project name: `docker compose -p <name> up -d`.
+- It watches one zone and posts to one webhook. For a second zone, use a second checkout and set
+  `COMPOSE_PROJECT_NAME` in its `.env` to another name. Without that, Compose commands in the second checkout act on
+  the first watcher.
 - It is not a log archive. It stores only its position, a failure count and the cooldowns, whose
   keys contain IPs and hostnames.
 
@@ -72,8 +73,9 @@ Treat the URL like a password: anyone who has it can post to your channel.
 ```sh
 git clone https://github.com/Yuwoii/cf-waf-watch.git && cd cf-waf-watch
 cp .env.example .env && chmod 600 .env
-$EDITOR .env      # CF_API_TOKEN, CF_ZONE_ID and one webhook URL
 ```
+
+Open `.env` in an editor and fill in `CF_API_TOKEN`, `CF_ZONE_ID` and one webhook URL.
 
 **4. Test, then start.**
 
@@ -87,6 +89,14 @@ docker compose logs -f
 `--test` tries every query the watcher uses and posts one message to your channel. It exits with 1 if anything fails.
 
 There is no tagged release yet, so there is no prebuilt image; build it as shown.
+
+**Later:**
+
+```sh
+docker compose up -d     # apply a changed .env (a plain restart does not)
+docker compose down      # stop and remove; add -v to delete the state as well
+git pull && docker compose build && docker compose up -d      # update
+```
 
 ## Token setup
 
@@ -107,7 +117,7 @@ The token needs two read permissions on the zone you want to watch, and nothing 
 To check that a token is active, use the endpoint that matches its kind. An account-owned token is reported as invalid
 by the user endpoint even when it works.
 
-```sh
+```bash
 read -rs CF_API_TOKEN      # paste the token; it is not echoed or saved in the shell history
 
 # token created under My Profile
@@ -155,22 +165,26 @@ Without an option the program watches until stopped; that is what `docker compos
 | `--replay START END` | check a past period, e.g. `2026-01-01T10:00:00Z 2026-01-01T11:00:00Z` |
 | `--healthcheck` | used by Docker: exit 0 if healthy, 1 if not |
 
-`--replay` posts **real alerts** to your webhook. It ignores existing cooldowns and leaves the state file alone. The
-period may be up to six hours long and must still be inside Cloudflare's retention for your plan.
+`--replay` posts **real alerts** to your webhook. It ignores the running watcher's cooldowns and leaves the state file
+alone, but `COOLDOWN_SECONDS` applies within the replay: an IP or hostname that stands out in several windows is
+normally reported only in the first. The period may be up to six hours long and must still be inside Cloudflare's
+retention for your plan.
 
 The container turns unhealthy when the watcher has stopped working through its loop, or when a check has failed three
-times in a row. If the webhook was deleted, `docker ps` shows it once an alert has failed to go out three times; your
-channel cannot.
+times in a row. If the webhook was deleted, only `docker ps` shows it, and only after an alert has failed to go out
+three times, five minutes apart. Docker then needs about three more minutes to change the status.
 
 ## Troubleshooting
 
 | Message | Meaning |
 |---|---|
+| `configuration: ...` | A setting is missing or invalid. `docker compose up -d` reports success even so, and the container keeps restarting; `docker compose logs` shows this message. |
 | `Cloudflare returned no zone for CF_ZONE_ID` | The token lacks Zone Read or Analytics Read on this zone, or the ID is wrong. Cloudflare sends an empty list in this case, not an error. |
 | `Unauthorized`, `not authorized` | The token is wrong or expired, or lacks a permission. See [Token setup](#token-setup). |
 | `does not have access to the path` | Your plan does not offer a dataset or field that the watcher needs. Please open an issue naming the path. |
 | `webhook refused the message (HTTP 404)` | The webhook was deleted. Create a new one. |
 | `result limit reached` | So much happened in one window that Cloudflare's row limit cut the data. For WAF events the counts are minimums; for requests some IPs or hostnames are missing. |
+| `too many cooldowns, dropping ...` | So many sources caused alerts that not all can be remembered. The ones dropped can cause another alert before `COOLDOWN_SECONDS` is over. |
 | `skipped ... older than the catch-up limit` | The watcher was down, or failing, for over an hour. Use `--replay` for the gap. |
 
 ## Security
@@ -191,6 +205,8 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
   so the real number can be higher. One request can also cause several WAF events.
 - Each window is judged on its own. Activity spread thinly over several windows can stay under every threshold.
 - IPv6 is counted per address. A client that rotates addresses within its network can stay under the IP thresholds.
+- At most 20,000 cooldowns are kept, to limit memory. In an attack from very many addresses the oldest are dropped, so
+  alerts can repeat early.
 - Events that Cloudflare delivers later than `INGEST_LAG_SECONDS` are missed.
 - If alerts cannot be delivered for over an hour, the oldest windows are dropped, with a line in the log.
 - If a connection breaks after the webhook accepted a message, that alert can arrive twice.

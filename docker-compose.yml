@@ -5,7 +5,7 @@
 # 3. docker compose run --rm cf-waf-watch --test
 # 4. docker compose up -d
 #
-# A second zone: another checkout with its own .env, started with `docker compose -p <name> up -d`.
+# A second zone: another checkout whose .env also sets COMPOSE_PROJECT_NAME to another name.
 
 name: cf-waf-watch
 
