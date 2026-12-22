@@ -19,8 +19,8 @@ It looks at your traffic in five-minute windows and alerts when, within one wind
 | Request spike from an IP | an IP sends at least `IP_REQ_THRESHOLD` requests | 300 |
 | Traffic spike on a hostname | a hostname receives at least `HOST_REQ_THRESHOLD` requests | 1000 |
 
-- After an alert, the same IP or hostname stays quiet for `COOLDOWN_SECONDS` (six hours). A managed rule hit still
-  gets through if the earlier alert was only about ordinary blocks.
+- After an alert, the same kind of alert about the same IP or hostname stays quiet for `COOLDOWN_SECONDS` (six hours).
+  A managed rule hit still gets through if the earlier alert was only about ordinary blocks.
 - After downtime it catches up on the last hour.
 - An alert counts as sent only when the webhook accepted it. Otherwise the window is checked again every five minutes,
   for up to an hour.
@@ -146,11 +146,11 @@ raise them if normal traffic sets them off. With `COOLDOWN_SECONDS=0`, alerts ca
 
 ## Commands
 
-Run them with `docker compose run --rm cf-waf-watch <command>`.
+Without an option the program watches until stopped; that is what `docker compose up -d` starts. For the others, use
+`docker compose run --rm cf-waf-watch <option>`.
 
-| Command | What it does |
+| Option | What it does |
 |---|---|
-| (none) | watch until stopped |
 | `--test` | check Cloudflare access and post a test message |
 | `--replay START END` | check a past period, e.g. `2026-01-01T10:00:00Z 2026-01-01T11:00:00Z` |
 | `--healthcheck` | used by Docker: exit 0 if healthy, 1 if not |
@@ -176,12 +176,12 @@ channel cannot.
 ## Security
 
 - **Hostile text.** Paths, hostnames and rule names in an alert can be chosen by an attacker. They are cut to a fixed
-  length, stripped of control and invisible characters, and shown as inline code, so that they cannot mention people,
+  length, control and invisible characters are replaced, and the text is shown as inline code, so that they cannot mention people,
   add links or change the layout. User agents are counted but not shown.
 - **Secrets.** The API token and the webhook URL are removed from every log line. Redirects are refused, so neither
   the token nor an alert can be forwarded to another host.
-- **Container.** It runs as uid 1000 with a read-only root filesystem, no capabilities and no published ports. It
-  needs outbound HTTPS to `api.cloudflare.com` and your webhook's host.
+- **Container.** The image runs as uid 1000. The Compose file adds a read-only root filesystem, drops all
+  capabilities and publishes no ports. The program needs outbound HTTPS to `api.cloudflare.com` and your webhook's host.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
