@@ -38,8 +38,8 @@ jobs:
       - name: scrub check over the tree and history
         env:
           SCRUB_PRIVATE_PATTERNS: ${{ secrets.SCRUB_PRIVATE_PATTERNS }}
-          # Forks and dependabot get no secrets, so the private terms are required only on main.
-          REQUIRE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.actor != 'dependabot[bot]' && '--require-private' || '' }}
+          # Forks and dependabot get no secrets, so the private terms are required only on this repository's main.
+          REQUIRE: ${{ github.repository == 'Yuwoii/cf-waf-watch' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.actor != 'dependabot[bot]' && '--require-private' || '' }}
         run: python3 scripts/scrub_check.py --history $REQUIRE
 
   compose:
