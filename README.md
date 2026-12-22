@@ -14,13 +14,15 @@ It looks at your traffic in five-minute windows and alerts when, within one wind
 
 | Alert | Condition | Default |
 |---|---|---|
-| Managed rule hit | an IP matches a Cloudflare managed rule at least once | always on |
+| Managed rule hit | an IP matches a Cloudflare managed rule at least once (exceptions below) | always on |
 | WAF blocking traffic | an IP causes at least `WAF_MIN_EVENTS` block or challenge events | 5 |
 | Request spike from an IP | an IP sends at least `IP_REQ_THRESHOLD` requests | 300 |
 | Traffic spike on a hostname | a hostname receives at least `HOST_REQ_THRESHOLD` requests | 1000 |
 
 - After an alert, the same kind of alert about the same IP or hostname stays quiet for `COOLDOWN_SECONDS` (six hours).
   A managed rule hit still gets through if the earlier alert was only about ordinary blocks.
+- WAF events that let the visitor through do not count: a rule that was skipped or allowed the request, or a challenge
+  that was solved or bypassed. The exception is a managed rule in log mode, which does alert.
 - After downtime it catches up on the last hour.
 - An alert counts as sent only when the webhook accepted it. Otherwise the window is checked again every five minutes,
   for up to an hour.

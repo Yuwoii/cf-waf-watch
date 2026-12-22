@@ -527,6 +527,13 @@ zone name if set. Return `True` only if all queries and the message worked.
 | Discord was not asked to confirm that it had saved a message | asked with `wait=true` |
 | `--test` exited 0 when delivery failed and did not contact Cloudflare | checks both and exits 1 |
 | SIGTERM was not handled as PID 1 | clean stop |
+| The webhook was set in `DISCORD_ALERT_WEBHOOK`, Discord only | `DISCORD_WEBHOOK_URL` or `SLACK_WEBHOOK_URL` |
+| `CF_ZONE_NAME` had a default, so `CF_ACCOUNT_ID` alone gave the dashboard link | no default; the link needs both |
+| Hostnames that differ only in upper and lower case were counted apart | counted together, shown in lower case |
+| The hostname was part of the title of a traffic spike alert | in a field, as untrusted text |
+| Rows were grouped by whatever text the IP field held | rows whose IP does not parse are skipped |
+| `--replay` accepted a period of any length | at most six hours |
+| The number of stored cooldowns was not limited | at most 20,000; the oldest are dropped |
 
 ## Container
 
