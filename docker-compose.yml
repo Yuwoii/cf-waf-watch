@@ -1,0 +1,47 @@
+# cf-waf-watch: one container that reads Cloudflare's analytics and posts to one webhook.
+#
+# 1. cp .env.example .env && chmod 600 .env, then fill it in
+# 2. docker compose build
+# 3. docker compose run --rm cf-waf-watch --test
+# 4. docker compose up -d
+#
+# A second zone: another checkout with its own .env, started with `docker compose -p <name> up -d`.
+
+name: cf-waf-watch
+
+services:
+  cf-waf-watch:
+    image: ghcr.io/yuwoii/cf-waf-watch:${CF_WAF_WATCH_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container: the volume below is mounted here.
+      STATE_FILE: /state/state.json
+    volumes:
+      # Named volume (default): Docker creates it owned by the image's user 1000:1000.
+      - state:/state
+      # Bind mount instead? Replace the line above with the one below, then create the directory owned by 1000:
+      #   mkdir -p ./state && sudo chown 1000:1000 ./state
+      # - ./state:/state
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 32
+    # No ports: the program connects out to Cloudflare and the webhook; nothing connects in.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-m", "cf_waf_watch", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  state:

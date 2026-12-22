@@ -1,0 +1,5 @@
+# Only cf_waf_watch/ and LICENSE are needed to build the image.
+*
+!cf_waf_watch
+!LICENSE
+**/__pycache__
